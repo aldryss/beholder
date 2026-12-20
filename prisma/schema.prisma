@@ -1,0 +1,174 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  OWNER
+  MANAGER
+  REVIEWER
+  TRANSLATOR
+}
+
+enum TranslationStatus {
+  DRAFT
+  NEEDS_REVIEW
+  APPROVED
+}
+
+enum Plan {
+  FREE
+  INDIE
+  STUDIO
+}
+
+enum SubscriptionStatus {
+  ACTIVE
+  PAST_DUE
+  CANCELED
+}
+
+model User {
+  id           String       @id @default(cuid())
+  email        String       @unique
+  name         String
+  passwordHash String
+  createdAt    DateTime     @default(now())
+  memberships  Membership[]
+  translations Translation[] @relation("translator")
+  reviews      Translation[] @relation("reviewer")
+  revisions    TranslationRevision[]
+}
+
+model Project {
+  id                   String             @id @default(cuid())
+  slug                 String             @unique
+  name                 String
+  sourceLocale         String
+  createdAt            DateTime           @default(now())
+  plan                 Plan               @default(FREE)
+  subscriptionStatus   SubscriptionStatus @default(ACTIVE)
+  stripeCustomerId     String?            @unique
+  stripeSubscriptionId String?            @unique
+  memberships          Membership[]
+  locales              ProjectLocale[]
+  keys                 StringKey[]
+  apiTokens            ApiToken[]
+  invites              Invite[]
+}
+
+model Membership {
+  id        String   @id @default(cuid())
+  projectId String
+  userId    String
+  role      Role
+  /// Empty array = every target locale.
+  locales   String[]
+  createdAt DateTime @default(now())
+  project   Project  @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([projectId, userId])
+}
+
+model ProjectLocale {
+  id        String   @id @default(cuid())
+  projectId String
+  code      String
+  createdAt DateTime @default(now())
+  project   Project  @relation(fields: [projectId], references: [id], onDelete: Cascade)
+
+  @@unique([projectId, code])
+}
+
+model StringKey {
+  id            String        @id @default(cuid())
+  projectId     String
+  key           String
+  sourceText    String
+  description   String?
+  maxLength     Int?
+  screenshotKey String?
+  /// Incremented each time sourceText changes. Translations made on an older version are stale.
+  version       Int           @default(1)
+  position      Int           @default(0)
+  archivedAt    DateTime?
+  createdAt     DateTime      @default(now())
+  updatedAt     DateTime      @updatedAt
+  project       Project       @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  translations  Translation[]
+
+  @@unique([projectId, key])
+  @@index([projectId, archivedAt, position])
+}
+
+model Translation {
+  id            String                @id @default(cuid())
+  stringKeyId   String
+  locale        String
+  text          String
+  status        TranslationStatus     @default(DRAFT)
+  sourceVersion Int
+  translatorId  String?
+  reviewerId    String?
+  createdAt     DateTime              @default(now())
+  updatedAt     DateTime              @updatedAt
+  stringKey     StringKey             @relation(fields: [stringKeyId], references: [id], onDelete: Cascade)
+  translator    User?                 @relation("translator", fields: [translatorId], references: [id], onDelete: SetNull)
+  reviewer      User?                 @relation("reviewer", fields: [reviewerId], references: [id], onDelete: SetNull)
+  revisions     TranslationRevision[]
+
+  @@unique([stringKeyId, locale])
+  @@index([locale, status])
+}
+
+model TranslationRevision {
+  id            String            @id @default(cuid())
+  translationId String
+  text          String
+  status        TranslationStatus
+  authorId      String?
+  createdAt     DateTime          @default(now())
+  translation   Translation       @relation(fields: [translationId], references: [id], onDelete: Cascade)
+  author        User?             @relation(fields: [authorId], references: [id], onDelete: SetNull)
+
+  @@index([translationId, createdAt])
+}
+
+model ApiToken {
+  id         String    @id @default(cuid())
+  projectId  String
+  name       String
+  /// First characters of the token, shown in the UI to identify it.
+  prefix     String
+  tokenHash  String    @unique
+  canWrite   Boolean   @default(false)
+  lastUsedAt DateTime?
+  revokedAt  DateTime?
+  createdAt  DateTime  @default(now())
+  project    Project   @relation(fields: [projectId], references: [id], onDelete: Cascade)
+}
+
+model Invite {
+  id        String    @id @default(cuid())
+  projectId String
+  tokenHash String    @unique
+  role      Role
+  locales   String[]
+  maxUses   Int       @default(50)
+  uses      Int       @default(0)
+  expiresAt DateTime
+  revokedAt DateTime?
+  createdAt DateTime  @default(now())
+  project   Project   @relation(fields: [projectId], references: [id], onDelete: Cascade)
+}
+
+model StripeEvent {
+  id          String   @id
+  type        String
+  processedAt DateTime @default(now())
+}

@@ -1,0 +1,73 @@
+:root {
+  --bg: #f7f7f5;
+  --surface: #ffffff;
+  --text: #1c1c1a;
+  --muted: #6b6b66;
+  --border: #e2e1dc;
+  --accent: #5b3fd6;
+  --accent-text: #ffffff;
+  --ok: #1f7a4d;
+  --warn: #9a6300;
+  --err: #b42318;
+  --radius: 8px;
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #141413;
+    --surface: #1e1e1c;
+    --text: #ecebe6;
+    --muted: #a09f99;
+    --border: #33322f;
+    --accent: #9c87ff;
+    --accent-text: #141413;
+    --ok: #5cc08a;
+    --warn: #e0a640;
+    --err: #ff7b6e;
+    color-scheme: dark;
+  }
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--text); font: 15px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; }
+a { color: var(--accent); }
+header.top { display: flex; align-items: center; justify-content: space-between; padding: 12px 24px; border-bottom: 1px solid var(--border); background: var(--surface); }
+header.top .brand { font-weight: 700; text-decoration: none; color: var(--text); }
+main { max-width: 1100px; margin: 0 auto; padding: 24px 16px 64px; }
+h1 { font-size: 1.6rem; margin: 0 0 16px; }
+h2 { font-size: 1.15rem; margin: 32px 0 12px; }
+.card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 16px; }
+.grid { display: grid; gap: 12px; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); }
+.row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.muted { color: var(--muted); }
+.small { font-size: 0.85rem; }
+label { display: block; font-weight: 600; margin: 12px 0 4px; }
+input, select, textarea { font: inherit; color: inherit; background: var(--bg); border: 1px solid var(--border); border-radius: 6px; padding: 8px 10px; width: 100%; }
+textarea { min-height: 72px; resize: vertical; }
+input[type="checkbox"], input[type="radio"] { width: auto; }
+button, .button { font: inherit; display: inline-block; cursor: pointer; border: 1px solid var(--accent); background: var(--accent); color: var(--accent-text); border-radius: 6px; padding: 8px 14px; text-decoration: none; }
+button.secondary, .button.secondary { background: transparent; color: var(--accent); }
+button.danger { border-color: var(--err); background: transparent; color: var(--err); }
+button:disabled { opacity: 0.5; cursor: not-allowed; }
+.alert { border-radius: 6px; padding: 10px 12px; margin: 12px 0; border: 1px solid; }
+.alert.error { color: var(--err); border-color: var(--err); }
+.alert.success { color: var(--ok); border-color: var(--ok); }
+.progress { height: 8px; background: var(--border); border-radius: 4px; overflow: hidden; display: flex; }
+.progress > span { display: block; height: 100%; }
+.badge { display: inline-block; font-size: 0.75rem; padding: 1px 8px; border-radius: 999px; border: 1px solid var(--border); }
+.badge.approved { color: var(--ok); border-color: var(--ok); }
+.badge.review { color: var(--warn); border-color: var(--warn); }
+.badge.stale { color: var(--err); border-color: var(--err); }
+table { width: 100%; border-collapse: collapse; }
+th, td { text-align: left; padding: 8px; border-bottom: 1px solid var(--border); vertical-align: top; }
+code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.85em; word-break: break-all; }
+.string { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; padding: 16px; border-bottom: 1px solid var(--border); }
+.string .source { white-space: pre-wrap; }
+.string img { max-width: 100%; border-radius: 6px; border: 1px solid var(--border); margin-top: 8px; }
+.issues { list-style: none; margin: 6px 0 0; padding: 0; font-size: 0.85rem; }
+.issues .error { color: var(--err); }
+.issues .warning { color: var(--warn); }
+.tabs { display: flex; gap: 4px; flex-wrap: wrap; margin-bottom: 12px; }
+.tabs a { padding: 6px 12px; border-radius: 6px; text-decoration: none; color: var(--text); border: 1px solid var(--border); }
+.tabs a[aria-current="page"] { background: var(--accent); color: var(--accent-text); border-color: var(--accent); }
+.auth { max-width: 380px; margin: 48px auto; }
+@media (max-width: 720px) { .string { grid-template-columns: 1fr; } header.top { padding: 12px 16px; } }
