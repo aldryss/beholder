@@ -1,0 +1,9 @@
+fastapi<0.116,>=0.115
+uvicorn[standard]<0.33,>=0.32
+opencv-python-headless<4.11,>=4.10
+numpy<2.3,>=2.0
+python-multipart>=0.0.12
+
+[dev]
+pytest<9,>=8
+httpx<0.28,>=0.27

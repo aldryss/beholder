@@ -1,0 +1,173 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Company {
+  PSA
+  BGS
+  CGC
+  SGC
+}
+
+enum Side {
+  FRONT
+  BACK
+}
+
+enum CreditReason {
+  SIGNUP_BONUS
+  PURCHASE
+  ANALYSIS
+  REFUND
+}
+
+enum SubmissionStatus {
+  DRAFT
+  SENT
+  RETURNED
+}
+
+model User {
+  id                   String        @id @default(cuid())
+  email                String        @unique
+  name                 String
+  passwordHash         String
+  /// Cached balance; the ledger (CreditEntry) is the source of truth.
+  credits              Int           @default(0)
+  currency             String        @default("USD")
+  sellFeeRate          Float         @default(0.13)
+  shippingPerCardCents Int           @default(1500)
+  minGainCents         Int           @default(2000)
+  /// Opt-in: allow photos and outcomes to be used to improve the model.
+  trainingConsent      Boolean       @default(false)
+  createdAt            DateTime      @default(now())
+  cards                Card[]
+  creditEntries        CreditEntry[]
+  submissions          Submission[]
+}
+
+model CreditEntry {
+  id              String       @id @default(cuid())
+  userId          String
+  delta           Int
+  reason          CreditReason
+  /// Set for purchases: guarantees a Stripe payment is credited once.
+  stripeSessionId String?      @unique
+  analysisId      String?
+  createdAt       DateTime     @default(now())
+  user            User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, createdAt])
+}
+
+model Card {
+  id                  String           @id @default(cuid())
+  userId              String
+  name                String
+  setName             String?
+  number              String?
+  /// Self-reported defects that photos cannot show reliably.
+  crease              Boolean          @default(false)
+  surfaceScratches    Boolean          @default(false)
+  printLines          Boolean          @default(false)
+  stainsOrDents       Boolean          @default(false)
+  rawValueCents       Int?
+  createdAt           DateTime         @default(now())
+  user                User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  images              CardImage[]
+  analyses            Analysis[]
+  prices              GradedPrice[]
+  outcomes            Outcome[]
+  submissionCards     SubmissionCard[]
+
+  @@index([userId, createdAt])
+}
+
+model CardImage {
+  id         String   @id @default(cuid())
+  cardId     String
+  side       Side
+  storageKey String
+  createdAt  DateTime @default(now())
+  card       Card     @relation(fields: [cardId], references: [id], onDelete: Cascade)
+
+  @@index([cardId, side])
+}
+
+model Analysis {
+  id                String   @id @default(cuid())
+  cardId            String
+  visionVersion     String
+  /// Raw worker response (visionResultSchema). Grade estimates are recomputed from it with the
+  /// current model, so a model change never requires re-analysing photos.
+  measurements      Json
+  createdAt         DateTime @default(now())
+  card              Card     @relation(fields: [cardId], references: [id], onDelete: Cascade)
+
+  @@index([cardId, createdAt])
+}
+
+/// Sold price of a graded copy, entered by the user (or a price provider in V1).
+model GradedPrice {
+  id         String   @id @default(cuid())
+  cardId     String
+  company    Company
+  grade      Int
+  valueCents Int
+  source     String   @default("manual")
+  updatedAt  DateTime @updatedAt
+  card       Card     @relation(fields: [cardId], references: [id], onDelete: Cascade)
+
+  @@unique([cardId, company, grade])
+}
+
+/// Actual grade received: the feedback loop that calibrates the model.
+model Outcome {
+  id                String   @id @default(cuid())
+  cardId            String
+  company           Company
+  grade             Int
+  certNumber        String?
+  /// What the model predicted when the outcome was recorded (for accuracy stats).
+  predictedGrade    Int?
+  modelVersion      String?
+  createdAt         DateTime @default(now())
+  card              Card     @relation(fields: [cardId], references: [id], onDelete: Cascade)
+
+  @@index([company])
+}
+
+model Submission {
+  id            String           @id @default(cuid())
+  userId        String
+  name          String
+  company       Company
+  tierId        String?
+  shipmentCents Int              @default(4000)
+  status        SubmissionStatus @default(DRAFT)
+  sentAt        DateTime?
+  returnedAt    DateTime?
+  createdAt     DateTime         @default(now())
+  user          User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  cards         SubmissionCard[]
+}
+
+model SubmissionCard {
+  submissionId String
+  cardId       String
+  submission   Submission @relation(fields: [submissionId], references: [id], onDelete: Cascade)
+  card         Card       @relation(fields: [cardId], references: [id], onDelete: Cascade)
+
+  @@id([submissionId, cardId])
+}
+
+model StripeEvent {
+  id          String   @id
+  type        String
+  processedAt DateTime @default(now())
+}
