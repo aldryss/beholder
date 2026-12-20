@@ -1,0 +1,25 @@
+{
+  "expo": {
+    "name": "Conflux",
+    "slug": "conflux",
+    "scheme": "conflux",
+    "version": "0.1.0",
+    "orientation": "portrait",
+    "userInterfaceStyle": "automatic",
+    "newArchEnabled": true,
+    "ios": {
+      "bundleIdentifier": "app.conflux.attendee",
+      "supportsTablet": true
+    },
+    "android": {
+      "package": "app.conflux.attendee",
+      "edgeToEdgeEnabled": true
+    },
+    "plugins": ["expo-router", ["expo-notifications", { "color": "#5b3fd6" }]],
+    "experiments": { "typedRoutes": false },
+    "extra": {
+      "apiBaseUrl": "https://app.conflux.example",
+      "eas": { "projectId": "" }
+    }
+  }
+}
