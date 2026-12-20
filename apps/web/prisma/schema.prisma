@@ -1,0 +1,254 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum OrgRole {
+  OWNER
+  EDITOR
+}
+
+enum EventStatus {
+  DRAFT
+  PUBLISHED
+  ARCHIVED
+}
+
+enum Plan {
+  FREE
+  COMMUNITY
+  PRO
+}
+
+enum SessionStatus {
+  SCHEDULED
+  CANCELLED
+}
+
+enum Platform {
+  ios
+  android
+  web
+}
+
+enum PushStatus {
+  PENDING
+  SENT
+  FAILED
+}
+
+model User {
+  id           String      @id @default(cuid())
+  email        String      @unique
+  name         String
+  passwordHash String
+  createdAt    DateTime    @default(now())
+  memberships  OrgMember[]
+}
+
+model Organization {
+  id        String      @id @default(cuid())
+  name      String
+  createdAt DateTime    @default(now())
+  members   OrgMember[]
+  events    Event[]
+}
+
+model OrgMember {
+  id     String       @id @default(cuid())
+  orgId  String
+  userId String
+  role   OrgRole
+  org    Organization @relation(fields: [orgId], references: [id], onDelete: Cascade)
+  user   User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([orgId, userId])
+}
+
+model Event {
+  id                      String         @id @default(cuid())
+  orgId                   String
+  slug                    String         @unique
+  name                    String
+  tagline                 String?
+  description             String?
+  timezone                String
+  /// Local calendar dates (YYYY-MM-DD) in the event time zone.
+  startDate               String
+  endDate                 String
+  venueName               String?
+  venueAddress            String?
+  accentColor             String?
+  logoUrl                 String?
+  mapImageUrl             String?
+  status                  EventStatus    @default(DRAFT)
+  plan                    Plan           @default(FREE)
+  paidAt                  DateTime?
+  stripeCheckoutSessionId String?        @unique
+  /// Incremented on every attendee-visible change. Drives ETag and client cache refresh.
+  contentVersion          Int            @default(1)
+  publishedAt             DateTime?
+  createdAt               DateTime       @default(now())
+  org                     Organization   @relation(fields: [orgId], references: [id], onDelete: Cascade)
+  rooms                   Room[]
+  tracks                  Track[]
+  sessions                Session[]
+  speakers                Speaker[]
+  exhibitors              Exhibitor[]
+  announcements           Announcement[]
+  changes                 SessionChange[]
+  devices                 Device[]
+  pushMessages            PushMessage[]
+}
+
+model Room {
+  id       String    @id @default(cuid())
+  eventId  String
+  name     String
+  capacity Int?
+  /// Pin position on the venue map, as a fraction (0..1) of the image width/height.
+  mapX     Float?
+  mapY     Float?
+  position Int       @default(0)
+  event    Event     @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  sessions Session[]
+
+  @@unique([eventId, name])
+}
+
+model Track {
+  id       String    @id @default(cuid())
+  eventId  String
+  name     String
+  color    String
+  event    Event     @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  sessions Session[]
+
+  @@unique([eventId, name])
+}
+
+model Speaker {
+  id       String           @id @default(cuid())
+  eventId  String
+  name     String
+  bio      String?
+  photoUrl String?
+  event    Event            @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  sessions SessionSpeaker[]
+
+  @@unique([eventId, name])
+}
+
+model Session {
+  id          String           @id @default(cuid())
+  eventId     String
+  title       String
+  description String?
+  startsAt    DateTime
+  endsAt      DateTime
+  roomId      String?
+  trackId     String?
+  tags        String[]
+  status      SessionStatus    @default(SCHEDULED)
+  isFull      Boolean          @default(false)
+  createdAt   DateTime         @default(now())
+  updatedAt   DateTime         @updatedAt
+  event       Event            @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  room        Room?            @relation(fields: [roomId], references: [id], onDelete: SetNull)
+  track       Track?           @relation(fields: [trackId], references: [id], onDelete: SetNull)
+  speakers    SessionSpeaker[]
+
+  @@index([eventId, startsAt])
+}
+
+model SessionSpeaker {
+  sessionId String
+  speakerId String
+  session   Session @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  speaker   Speaker @relation(fields: [speakerId], references: [id], onDelete: Cascade)
+
+  @@id([sessionId, speakerId])
+}
+
+model Exhibitor {
+  id          String  @id @default(cuid())
+  eventId     String
+  name        String
+  booth       String?
+  category    String?
+  description String?
+  url         String?
+  event       Event   @relation(fields: [eventId], references: [id], onDelete: Cascade)
+
+  @@index([eventId])
+}
+
+model Announcement {
+  id        String   @id @default(cuid())
+  eventId   String
+  title     String
+  body      String
+  pushed    Boolean  @default(false)
+  createdAt DateTime @default(now())
+  event     Event    @relation(fields: [eventId], references: [id], onDelete: Cascade)
+
+  @@index([eventId, createdAt])
+}
+
+/// Attendee-visible schedule changes on published events (feed + push source).
+model SessionChange {
+  id        String   @id @default(cuid())
+  eventId   String
+  /// Not a relation: the session may be deleted later, the feed entry stays.
+  sessionId String
+  message   String
+  createdAt DateTime @default(now())
+  event     Event    @relation(fields: [eventId], references: [id], onDelete: Cascade)
+
+  @@index([eventId, createdAt])
+}
+
+/// Anonymous attendee device. `id` is a random UUID generated on the device.
+model Device {
+  id                 String        @id
+  eventId            String
+  platform           Platform
+  pushToken          String?
+  pushDisabledAt     DateTime?
+  favoriteSessionIds String[]
+  createdAt          DateTime      @default(now())
+  lastSeenAt         DateTime      @default(now())
+  event              Event         @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  pushMessages       PushMessage[]
+
+  @@index([eventId])
+}
+
+/// Outbox of push notifications, processed by /api/cron/push.
+model PushMessage {
+  id        String     @id @default(cuid())
+  eventId   String
+  deviceId  String
+  title     String
+  body      String
+  data      Json?
+  status    PushStatus @default(PENDING)
+  attempts  Int        @default(0)
+  error     String?
+  createdAt DateTime   @default(now())
+  sentAt    DateTime?
+  event     Event      @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  device    Device     @relation(fields: [deviceId], references: [id], onDelete: Cascade)
+
+  @@index([status, createdAt])
+}
+
+model StripeEvent {
+  id          String   @id
+  type        String
+  processedAt DateTime @default(now())
+}
